@@ -49,3 +49,9 @@ app.*.map.json
 
 # El-Galad
 *.g.dart.bak
+
+# توقيع النشر — ما يتحطش في git أبدًا
+android/key.properties
+android/keystore.jks
+*.jks
+*.keystore
