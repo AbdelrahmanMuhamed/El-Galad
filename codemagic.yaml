@@ -62,9 +62,11 @@ workflows:
             echo "مفيش keystore — هيتبني بتوقيع debug للتجربة بس."
           fi
       - name: بناء AAB و APK
+        # --split-per-abi: كل APK بيطلع ~22-27 ميجا بدل 69، لأن الـAPK الواحد
+        # بيشيل الـ3 معماريات مع بعض. الـAAB جوجل بلاي بتقسّمه لوحدها.
         script: |
           flutter build appbundle --release
-          flutter build apk --release
+          flutter build apk --release --split-per-abi
     artifacts:
       - build/**/outputs/**/*.aab
       - build/**/outputs/**/*.apk
