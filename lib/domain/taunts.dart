@@ -23,7 +23,7 @@ abstract final class Taunts {
       template.replaceAll('{w}', winner).replaceAll('{l}', loser);
 
   /// بيختار جملة عشوائية تتغير كل مرة. [random] للاختبارات.
-  static String random$({
+  static String pick({
     required String winner,
     required String loser,
     required bool cleanSweep,

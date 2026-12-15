@@ -11,7 +11,9 @@ const _dbFileName = 'el_galad.db';
 const _keyStorageKey = 'el_galad_db_key';
 
 const _secureStorage = FlutterSecureStorage(
-  aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  // أندرويد: AES-GCM مع مفتاح في الـKeystore (السلوك الافتراضي في v11).
+  aOptions: AndroidOptions(),
+  // iOS: المفتاح ما يطلعش من الجهاز ولا يروح في نسخة احتياطية.
   iOptions: IOSOptions(
     accessibility: KeychainAccessibility.first_unlock_this_device,
   ),

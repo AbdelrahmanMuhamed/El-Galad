@@ -21,7 +21,7 @@ class NotificationService {
     tzdata.initializeTimeZones();
 
     await _plugin.initialize(
-      const InitializationSettings(
+      settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
@@ -61,11 +61,11 @@ class NotificationService {
 
     try {
       await _plugin.zonedSchedule(
-        _weeklyId,
-        'تقرير الأسبوع جاهز',
-        'شوف مين جلاد الأسبوع ومين زبون الكرباج.',
-        _nextFridayEvening(),
-        const NotificationDetails(
+        id: _weeklyId,
+        title: 'تقرير الأسبوع جاهز',
+        body: 'شوف مين جلاد الأسبوع ومين زبون الكرباج.',
+        scheduledDate: _nextFridayEvening(),
+        notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
             _channelId,
             'التقرير الأسبوعي',
@@ -76,8 +76,6 @@ class NotificationService {
           iOS: DarwinNotificationDetails(),
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
         // بيتكرر كل أسبوع في نفس اليوم والساعة.
         matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
       );
@@ -90,7 +88,7 @@ class NotificationService {
   Future<void> cancelWeekly() async {
     await _init();
     try {
-      await _plugin.cancel(_weeklyId);
+      await _plugin.cancel(id: _weeklyId);
     } on Object catch (e) {
       debugPrint('مشكلة في إلغاء الإشعار: $e');
     }

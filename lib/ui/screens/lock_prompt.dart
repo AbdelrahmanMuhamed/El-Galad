@@ -42,10 +42,9 @@ Future<bool> _tryBiometrics(ProtectedAction action) async {
 
     return await auth.authenticate(
       localizedReason: 'عشان ${action.label}',
-      options: const AuthenticationOptions(
-        biometricOnly: true,
-        stickyAuth: true,
-      ),
+      biometricOnly: true,
+      // الطلب يفضل قايم لو المستخدم خرج من التطبيق ورجع.
+      persistAcrossBackgrounding: true,
     );
   } on Object {
     // الجهاز ما بيدعمش أو المستخدم رفض: بنرجع للرقم السري.

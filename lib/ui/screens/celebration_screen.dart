@@ -61,7 +61,7 @@ class _CelebrationScreenState extends ConsumerState<CelebrationScreen>
   @override
   void initState() {
     super.initState();
-    _taunt = Taunts.random$(
+    _taunt = Taunts.pick(
       winner: _winnerName,
       loser: _loserName,
       cleanSweep: widget.match.isCleanSweep,

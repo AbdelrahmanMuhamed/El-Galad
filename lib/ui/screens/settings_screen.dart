@@ -274,19 +274,18 @@ class SettingsScreen extends ConsumerWidget {
       if (!ok) return;
     }
 
-    final picked = await FilePicker.platform.pickFiles(
+    final file = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: ['json'],
-      withData: true,
     );
-    final file = picked?.files.singleOrNull;
     if (file == null) return;
 
     String raw;
     try {
-      final bytes = file.bytes ??
-          (file.path == null ? null : await File(file.path!).readAsBytes());
-      if (bytes == null) throw const FormatException('مفيش محتوى');
+      final bytes = await file.xFile.readAsBytes();
+      if (bytes.isEmpty) throw const FormatException('ملف فاضي');
+      // allowMalformed: ملف بايظ بيوصل للفحص ويترفض برسالة واضحة
+      // بدل ما يرمي استثناء هنا.
       raw = utf8.decode(bytes, allowMalformed: true);
     } on Object {
       if (context.mounted) _toast(context, 'مش قادر يقرا الملف.');
