@@ -1,0 +1,61 @@
+name: el_galad
+description: "جلاد الجلادين — حاسبة نقاط دومينو بين فريقين، تشتغل أوفلاين بالكامل."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # State
+  flutter_riverpod: ^2.6.1
+
+  # Storage (encrypted on device)
+  drift: ^2.28.0
+  sqlite3_flutter_libs: ^0.5.26
+  sqlcipher_flutter_libs: ^0.6.4
+  path_provider: ^2.1.5
+  path: ^1.9.1
+  flutter_secure_storage: ^9.2.4
+  shared_preferences: ^2.3.5
+
+  # Device
+  audioplayers: ^6.1.0
+  wakelock_plus: ^1.2.10
+  local_auth: ^2.3.0
+  share_plus: ^10.1.4
+  flutter_local_notifications: ^18.0.1
+  timezone: ^0.10.0
+
+  # Crypto for the PIN hash
+  crypto: ^3.0.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  drift_dev: ^2.28.0
+  build_runner: ^2.4.14
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/audio/
+  fonts:
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Cairo-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Cairo-Black.ttf
+          weight: 900
+    - family: Lalezar
+      fonts:
+        - asset: assets/fonts/Lalezar-Regular.ttf
+          weight: 400
