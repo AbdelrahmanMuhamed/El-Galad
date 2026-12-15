@@ -66,6 +66,9 @@ workflows:
         # بيشيل الـ3 معماريات مع بعض. الـAAB جوجل بلاي بتقسّمه لوحدها.
         script: |
           flutter build appbundle --release
+          # APK موحّد: أكبر، بس بيتسطّب على أي موبايل — ده اللي تبعته لصحابك.
+          flutter build apk --release
+          # APK لكل معمارية: أصغر، بس لازم تبعت الملف الصح لكل جهاز.
           flutter build apk --release --split-per-abi
     artifacts:
       - build/**/outputs/**/*.aab
