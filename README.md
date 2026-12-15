@@ -33,15 +33,15 @@ flutter pub get
 ```
 
 ```bash
-dart run build_runner build --delete-conflicting-outputs
-```
-
-```bash
 flutter run
 ```
 
-> `build_runner` بيولّد `lib/data/database.g.dart`. الملف ده مش متسجّل في git،
-> فلازم تشغّل الأمر ده بعد أي `clone` أو تعديل في `lib/data/database.dart`.
+> `lib/data/database.g.dart` متولّد بـ`build_runner` و**متسجّل في git**، فالـ
+> `clone` بيشتغل على طول. لو عدّلت `lib/data/database.dart` شغّل:
+>
+> ```bash
+> dart run build_runner build
+> ```
 
 ## الاختبارات
 
@@ -49,7 +49,7 @@ flutter run
 flutter test
 ```
 
-75 اختبار بيغطوا قواعد الحساب، الحفظ والاسترجاع، التقرير الأسبوعي، الأمان،
+80 اختبار بيغطوا قواعد الحساب، الحفظ والاسترجاع، التقرير الأسبوعي، الأمان،
 والواجهة — ومن ضمنهم **كل معايير القبول اللي في الـPRD**.
 
 ## البناء على Codemagic

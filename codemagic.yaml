@@ -10,8 +10,10 @@ definitions:
       name: جلب الحزم
       script: flutter pub get
     - &codegen
+      # الملف المتولّد متسجّل في git، فالخطوة دي بتتأكد بس إنه متطابق
+      # مع lib/data/database.dart ومش قديم.
       name: توليد كود قاعدة البيانات (drift)
-      script: dart run build_runner build --delete-conflicting-outputs
+      script: dart run build_runner build
     - &analyze
       name: تحليل الكود
       script: flutter analyze
@@ -45,7 +47,7 @@ workflows:
         script: |
           if [ -n "$CM_KEYSTORE" ]; then
             echo "$CM_KEYSTORE" | base64 --decode > "$CM_BUILD_DIR/android/keystore.jks"
-            cat >> "$CM_BUILD_DIR/android/key.properties" <<EOF
+            cat > "$CM_BUILD_DIR/android/key.properties" <<EOF
           storePassword=$CM_KEYSTORE_PASSWORD
           keyPassword=$CM_KEY_PASSWORD
           keyAlias=$CM_KEY_ALIAS
@@ -102,9 +104,17 @@ workflows:
           xcode-project use-profiles
       - name: بناء IPA
         script: |
-          flutter build ipa --release \
-            --build-number=$(($(app-store-connect get-latest-app-store-build-number "$APP_STORE_APP_ID") + 1)) \
-            --export-options-plist=/Users/builder/export_options.plist
+          # لو ظبّطت APP_STORE_APP_ID، رقم البناء بيزيد لوحده عن آخر نسخة مرفوعة.
+          # من غيره بيستخدم الرقم اللي في pubspec.yaml.
+          if [ -n "$APP_STORE_APP_ID" ]; then
+            BUILD_NUMBER=$(($(app-store-connect get-latest-app-store-build-number "$APP_STORE_APP_ID") + 1))
+            flutter build ipa --release \
+              --build-number="$BUILD_NUMBER" \
+              --export-options-plist=/Users/builder/export_options.plist
+          else
+            flutter build ipa --release \
+              --export-options-plist=/Users/builder/export_options.plist
+          fi
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
