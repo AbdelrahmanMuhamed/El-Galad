@@ -18,7 +18,8 @@ val hasReleaseKeystore = keystoreProperties.containsKey("storeFile")
 
 android {
     namespace = "com.elgalad.el_galad"
-    compileSdk = flutter.compileSdkVersion
+    // أندرويد 37: flutter_local_notifications و androidx.core 1.19 بيطلبوها.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

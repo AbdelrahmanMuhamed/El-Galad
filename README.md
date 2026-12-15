@@ -63,7 +63,10 @@ flutter test
   R8 بيوقف البناء من غيرها، لأن محرك Flutter بيشاور على مكتبة Play Core
   اللي التطبيق ما بيستخدمهاش.
 - `minSdk` على الأقل 23 — SQLCipher و`flutter_secure_storage` عايزينها.
-- نسخ الحزم مثبّتة على نسخ بتتبني على `compileSdk 36`. لو رجّعت أي حزمة
+- `compileSdk = 37` — `flutter_local_notifications` و`androidx.core:core-ktx:1.19`
+  بيرفضوا أي حاجة أقل. يعني ماكينة البناء لازم يكون عندها
+  `platforms;android-37.0` في الـ Android SDK.
+- نسخ الحزم مثبّتة على نسخ بتتبني على `compileSdk 37`. لو رجّعت أي حزمة
   لنسخة أقدم، تأكد إنها لسه بتتبني.
 
 ## البناء على Codemagic

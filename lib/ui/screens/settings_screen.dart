@@ -23,7 +23,9 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     final controller = ref.read(settingsProvider.notifier);
-    final hasOpenMatch = ref.watch(matchProvider).valueOrNull != null;
+    // ماتش خالص مش مانع: حد المكسب بيتقفل بس وفيه ماتش لسه شغال.
+    final current = ref.watch(matchProvider).valueOrNull;
+    final hasOpenMatch = current != null && !current.isFinished;
 
     return Scaffold(
       appBar: AppBar(

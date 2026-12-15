@@ -43,6 +43,11 @@ workflows:
       - *codegen
       - *analyze
       - *test
+      - name: تثبيت منصة أندرويد 37
+        # compileSdk = 37 (flutter_local_notifications و androidx.core 1.19).
+        # لو صورة Codemagic فيها المنصة دي أصلًا، الأمر ده مش بيعمل حاجة.
+        script: |
+          yes | sdkmanager "platforms;android-37.0" || true
       - name: إعداد التوقيع لو الـkeystore متظبّط
         script: |
           if [ -n "$CM_KEYSTORE" ]; then
