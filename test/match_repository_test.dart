@@ -132,6 +132,45 @@ void main() {
     });
   });
 
+  group('وقت نهاية الماتش', () {
+    test('بيتسجل مرة واحدة وما بيتغيرش مع كل حفظ', () async {
+      var match = await repo.startMatch(teamAName: 'أ', teamBName: 'ب');
+      match = match.recordRound(TeamSide.a, 151);
+      await repo.save(match);
+
+      final first = (await repo.finishedMatches()).single.finishedAt;
+      expect(first, isNotNull);
+
+      // تعديل دور في ماتش خالص ما يحركش وقت النهاية،
+      // وإلا الماتش ممكن ينط لأسبوع تاني في التقرير الأسبوعي.
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await repo.save(match.editRoundAt(0, points: 160));
+
+      expect((await repo.finishedMatches()).single.finishedAt, first);
+    });
+
+    test('التراجع بيشيل وقت النهاية، والمكسب تاني بيحط وقت جديد', () async {
+      var match = await repo.startMatch(teamAName: 'أ', teamBName: 'ب');
+      match = match.recordRound(TeamSide.a, 151);
+      await repo.save(match);
+      final first = (await repo.finishedMatches()).single.finishedAt;
+
+      match = match.undoLastRound();
+      await repo.save(match);
+      expect(await repo.openMatch(), isNotNull);
+
+      // drift بيخزّن الوقت بالثواني، فمحتاجين أكتر من ثانية عشان الفرق يبان.
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      match = match.recordRound(TeamSide.a, 151);
+      await repo.save(match);
+
+      final second = (await repo.finishedMatches()).single.finishedAt;
+      expect(second, isNotNull);
+      expect(second!.isAfter(first!), isTrue,
+          reason: 'المكسب الجديد بياخد وقت جديد');
+    });
+  });
+
   group('السجل', () {
     Future<void> playMatch(String a, String b, TeamSide winner) async {
       var m = await repo.startMatch(teamAName: a, teamBName: b);

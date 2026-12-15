@@ -147,12 +147,22 @@ class MatchRepository {
             );
       }
       final winner = state.winner;
+
+      // الماتش يتقفل ساعة ما يبقى له كسبان، ويترجع مفتوح لو اتراجعنا.
+      // وقت النهاية بيتسجل مرة واحدة بس: لو عدّلنا دور في ماتش خالص،
+      // الوقت ما يتغيرش، وإلا الماتش ممكن ينط لأسبوع تاني في التقرير.
+      final existing = await (db.select(db.matches)
+            ..where((m) => m.id.equals(id)))
+          .getSingle();
+      final finishedAt = winner == null
+          ? null
+          : (existing.finishedAt ?? DateTime.now());
+
       await (db.update(db.matches)..where((m) => m.id.equals(id))).write(
         MatchesCompanion(
           winTarget: Value(state.winTarget),
           winnerSide: Value(winner?.name),
-          // الماتش يتقفل ساعة ما يبقى له كسبان، ويترجع مفتوح لو اتراجعنا.
-          finishedAt: Value(winner == null ? null : DateTime.now()),
+          finishedAt: Value(finishedAt),
         ),
       );
     });
