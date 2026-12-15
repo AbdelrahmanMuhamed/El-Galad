@@ -29,6 +29,7 @@ dependencies:
   local_auth: ^2.3.0
   share_plus: ^10.1.4
   flutter_local_notifications: ^18.0.1
+  file_picker: ^8.1.7
   timezone: ^0.10.0
 
   # Crypto for the PIN hash

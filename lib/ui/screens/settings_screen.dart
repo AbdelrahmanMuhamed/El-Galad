@@ -1,12 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../services/backup_service.dart';
+import '../../services/notification_service.dart';
 import '../../services/lock_gate.dart';
 import '../../services/pin_service.dart';
 import '../../services/settings_service.dart';
@@ -72,7 +74,7 @@ class SettingsScreen extends ConsumerWidget {
           const _SectionTitle('التقرير الأسبوعي'),
           SwitchListTile(
             value: settings.weeklyReminderOn,
-            onChanged: controller.setWeeklyReminder,
+            onChanged: (on) => _toggleReminder(context, ref, on),
             title: const Text('تذكير مساء الجمعة'),
             subtitle: const Text(
               'إشعار بترتيب الأسبوع.',
@@ -130,6 +132,15 @@ class SettingsScreen extends ConsumerWidget {
               style: TextStyle(color: AppColors.ivoryDim, fontSize: 12),
             ),
             onTap: () => _export(context, ref),
+          ),
+          ListTile(
+            leading: const Icon(Icons.download_outlined, color: AppColors.accent),
+            title: const Text('استرجاع نسخة احتياطية'),
+            subtitle: const Text(
+              'الملف بيتفحص بالكامل قبل القبول.',
+              style: TextStyle(color: AppColors.ivoryDim, fontSize: 12),
+            ),
+            onTap: () => _import(context, ref),
           ),
           ListTile(
             leading: const Icon(Icons.delete_outline, color: AppColors.danger),
@@ -222,6 +233,127 @@ class SettingsScreen extends ConsumerWidget {
       sharePositionOrigin:
           box == null ? null : box.localToGlobal(Offset.zero) & box.size,
     );
+  }
+
+  Future<void> _toggleReminder(
+    BuildContext context,
+    WidgetRef ref,
+    bool on,
+  ) async {
+    if (!on) {
+      await NotificationService.instance.cancelWeekly();
+      await ref.read(settingsProvider.notifier).setWeeklyReminder(false);
+      return;
+    }
+
+    final granted = await NotificationService.instance.requestPermission();
+    if (!granted) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('الإشعارات مقفولة من إعدادات الموبايل.'),
+          ),
+        );
+      }
+      return;
+    }
+
+    await NotificationService.instance.scheduleWeekly();
+    await ref.read(settingsProvider.notifier).setWeeklyReminder(true);
+  }
+
+  Future<void> _import(BuildContext context, WidgetRef ref) async {
+    final settings = ref.read(settingsProvider);
+    if (settings.lockReady) {
+      final ok = await askForUnlock(
+        context: context,
+        action: ProtectedAction.importBackup,
+        settings: settings,
+        gate: ref.read(lockGateProvider),
+      );
+      if (!ok) return;
+    }
+
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+      withData: true,
+    );
+    final file = picked?.files.singleOrNull;
+    if (file == null) return;
+
+    String raw;
+    try {
+      final bytes = file.bytes ??
+          (file.path == null ? null : await File(file.path!).readAsBytes());
+      if (bytes == null) throw const FormatException('مفيش محتوى');
+      raw = utf8.decode(bytes, allowMalformed: true);
+    } on Object {
+      if (context.mounted) _toast(context, 'مش قادر يقرا الملف.');
+      return;
+    }
+
+    final result = BackupService.parse(raw);
+    if (!context.mounted) return;
+
+    switch (result) {
+      case BackupInvalid(:final reason):
+        _toast(context, reason);
+      case BackupValid(:final matches):
+        if (matches.isEmpty) {
+          _toast(context, 'الملف مفيهوش ماتشات.');
+          return;
+        }
+        final confirmed = await _confirmImport(context, matches.length);
+        if (!confirmed || !context.mounted) return;
+
+        final added =
+            await ref.read(repositoryProvider).importMatches(matches);
+        await ref.read(matchProvider.notifier).refresh();
+        if (context.mounted) {
+          _toast(
+            context,
+            added == matches.length
+                ? 'اترجع $added ماتش.'
+                : 'اترجع $added ماتش، والباقي كان موجود قبل كده.',
+          );
+        }
+    }
+  }
+
+  Future<bool> _confirmImport(BuildContext context, int count) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: const Text(
+          'استرجاع النتايج؟',
+          style: TextStyle(fontFamily: AppFonts.display, fontSize: 22),
+        ),
+        content: Text(
+          'الملف فيه $count ماتش. هيتضافوا للسجل من غير ما يمسحوا اللي موجود، '
+          'والماتشات المكررة هتتسكّب.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('بلاش',
+                style: TextStyle(color: AppColors.ivoryDim)),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('استرجع'),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
+  void _toast(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _clearHistory(BuildContext context, WidgetRef ref) async {

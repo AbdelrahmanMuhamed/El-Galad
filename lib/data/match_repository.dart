@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../domain/match_state.dart';
 import '../domain/models.dart';
+import '../services/backup_service.dart';
 import 'database.dart';
 
 /// ماتش خالص زي ما بيتقرا من السجل.
@@ -204,6 +205,61 @@ class MatchRepository {
       await db.delete(db.rounds).go();
       await db.delete(db.matches).go();
     });
+  }
+
+  /// بيضيف ماتشات من نسخة احتياطية للسجل، من غير ما يمسح اللي موجود.
+  /// الماتش المكرر (نفس الفريقين ونفس وقت البداية) بيتسكّب.
+  /// بيرجّع عدد اللي اتضاف فعلًا.
+  Future<int> importMatches(List<BackupMatch> incoming) async {
+    var added = 0;
+
+    await db.transaction(() async {
+      for (final item in incoming) {
+        final a = await ensureTeam(item.state.teamA);
+        final b = await ensureTeam(item.state.teamB);
+        if (a.id == b.id) continue; // ملف فيه نفس الفريق مرتين: بنتجاهله
+
+        final duplicate = await (db.select(db.matches)
+              ..where((m) =>
+                  m.teamAId.equals(a.id) &
+                  m.teamBId.equals(b.id) &
+                  m.startedAt.equals(item.startedAt))
+              ..limit(1))
+            .getSingleOrNull();
+        if (duplicate != null) continue;
+
+        final winner = item.state.winner;
+        final id = await db.into(db.matches).insert(
+              MatchesCompanion.insert(
+                teamAId: a.id,
+                teamBId: b.id,
+                winTarget: Value(item.state.winTarget),
+                startedAt: item.startedAt,
+                // ماتش مفتوح في الملف بيترجع كماتش خالص بس لو له كسبان،
+                // عشان ما نخلقش ماتشين مفتوحين في نفس الوقت.
+                finishedAt: Value(
+                  winner == null ? null : (item.finishedAt ?? item.startedAt),
+                ),
+                winnerSide: Value(winner?.name),
+              ),
+            );
+
+        for (var i = 0; i < item.state.rounds.length; i++) {
+          final r = item.state.rounds[i];
+          await db.into(db.rounds).insert(
+                RoundsCompanion.insert(
+                  matchId: id,
+                  position: i,
+                  winnerSide: r.winner.name,
+                  points: r.points,
+                ),
+              );
+        }
+        added++;
+      }
+    });
+
+    return added;
   }
 
   /// عدد مرات فوز كل فريق على التاني — «ماتش التار».
