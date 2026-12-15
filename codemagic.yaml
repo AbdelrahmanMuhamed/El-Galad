@@ -28,7 +28,7 @@ workflows:
     instance_type: linux_x2
     environment:
       flutter: *flutter_version
-      java: 17
+      java: 21  # نفس النسخة اللي البناء اتجرب عليها
       groups:
         # فعّل المجموعة دي في Codemagic لما يبقى عندك keystore للنشر.
         # - android_signing
