@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -13,64 +14,88 @@ import '../../theme.dart';
 import '../widgets/jallad_figure.dart';
 
 /// بيرسم ودجت بره الشاشة ويحوّله صورة PNG.
-/// الصورة بتتحفظ في مجلد مؤقت وبتتشارك من غير ما تخرج أي بيانات تانية.
+///
+/// الودجت بيتحط في Overlay مزحزح برّه حدود الشاشة: بيتبني ويترسم فعلًا
+/// (فـ`toImage` بتشتغل)، بس المستخدم ما بيشوفوش. ده أضمن من إننا نسوق
+/// pipeline يدوي بنفسنا.
+@visibleForTesting
+Future<File?> renderCardForTest(
+  BuildContext context,
+  Widget content, {
+  Size size = const Size(540, 675),
+}) =>
+    _renderToPng(context, content, size: size, fileName: 'el-galad-test.png');
+
+/// الكروت نفسها، متاحة للاختبار.
+@visibleForTesting
+Widget matchCardForTest(MatchState match, String taunt) =>
+    _MatchCard(match: match, taunt: taunt);
+
+@visibleForTesting
+Widget reportCardForTest(WeeklyReport report) => _ReportCard(report: report);
+
 Future<File?> _renderToPng(
   BuildContext context,
   Widget content, {
   Size size = const Size(1080, 1350),
   String fileName = 'el-galad.png',
 }) async {
-  final boundary = RenderRepaintBoundary();
-  final view = View.of(context);
+  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  if (overlay == null) return null;
 
-  final pipeline = PipelineOwner();
-  final buildOwner = BuildOwner(focusManager: FocusManager());
+  final key = GlobalKey();
+  final completer = Completer<void>();
 
-  final root = RenderPositionedBox(
-    alignment: Alignment.center,
-    child: boundary,
-  );
-
-  final adapter = RenderView(
-    view: view,
-    child: root,
-    configuration: ViewConfiguration(
-      physicalConstraints: BoxConstraints.tight(size),
-      logicalConstraints: BoxConstraints.tight(size),
-      devicePixelRatio: 1,
-    ),
-  );
-
-  pipeline.rootNode = adapter;
-  adapter.prepareInitialFrame();
-
-  final element = RenderObjectToWidgetAdapter<RenderBox>(
-    container: boundary,
-    child: Directionality(
-      textDirection: TextDirection.rtl,
-      child: MediaQuery(
-        data: MediaQueryData(size: size),
-        child: SizedBox.fromSize(size: size, child: content),
+  final entry = OverlayEntry(
+    builder: (context) => Positioned(
+      // برّه الشاشة بالكامل، فمحدش بيشوفه.
+      left: -size.width - 100,
+      top: -size.height - 100,
+      child: RepaintBoundary(
+        key: key,
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: MediaQuery(
+            data: MediaQueryData(size: size, devicePixelRatio: 1),
+            child: SizedBox.fromSize(
+              size: size,
+              child: Material(color: Colors.transparent, child: content),
+            ),
+          ),
+        ),
       ),
     ),
-  ).attachToRenderTree(buildOwner);
+  );
 
-  buildOwner
-    ..buildScope(element)
-    ..finalizeTree();
-  pipeline
-    ..flushLayout()
-    ..flushCompositingBits()
-    ..flushPaint();
+  overlay.insert(entry);
+  try {
+    // إطار واحد كفاية: البناء والرسم بيحصلوا فيه، والـcallback بتتنادى بعده.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (!completer.isCompleted) completer.complete();
+      })
+      ..ensureVisualUpdate();
+    await completer.future;
 
-  final image = await boundary.toImage();
-  final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-  if (bytes == null) return null;
+    final boundary =
+        key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    if (boundary == null || boundary.debugNeedsPaint) return null;
 
-  final dir = await getTemporaryDirectory();
-  final file = File('${dir.path}/$fileName');
-  await file.writeAsBytes(bytes.buffer.asUint8List());
-  return file;
+    final image = await boundary.toImage(pixelRatio: 1);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    if (bytes == null) return null;
+
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/$fileName');
+    await file.writeAsBytes(bytes.buffer.asUint8List());
+    return file;
+  } on Object catch (e) {
+    debugPrint('مشكلة في تحضير الصورة: $e');
+    return null;
+  } finally {
+    entry.remove();
+  }
 }
 
 /// بيشارك صورة فيها الجلاد والنتيجة النهائية.
@@ -84,7 +109,10 @@ Future<void> shareMatchCard({
     _MatchCard(match: match, taunt: taunt),
     fileName: 'el-galad-match.png',
   );
-  if (file == null) return;
+  if (file == null) {
+    if (context.mounted) _shareFailed(context);
+    return;
+  }
 
   if (!context.mounted) return;
   await Share.shareXFiles(
@@ -104,7 +132,10 @@ Future<void> shareWeeklyReport({
     _ReportCard(report: report),
     fileName: 'el-galad-week.png',
   );
-  if (file == null) return;
+  if (file == null) {
+    if (context.mounted) _shareFailed(context);
+    return;
+  }
 
   if (!context.mounted) return;
   await Share.shareXFiles(
@@ -112,6 +143,14 @@ Future<void> shareWeeklyReport({
     text: 'تقرير الأسبوع — جلاد الجلادين',
     sharePositionOrigin: _popoverAnchor(context),
   );
+}
+
+void _shareFailed(BuildContext context) {
+  ScaffoldMessenger.of(context)
+    ..clearSnackBars()
+    ..showSnackBar(
+      const SnackBar(content: Text('مش قادر يحضّر الصورة دلوقتي.')),
+    );
 }
 
 /// شيت المشاركة على الآيباد لازم له مكان يطلع منه، وإلا بيرمي استثناء.
@@ -129,9 +168,10 @@ Rect _popoverAnchor(BuildContext context) {
 }
 
 class _CardShell extends StatelessWidget {
-  const _CardShell({required this.child});
+  const _CardShell({required this.builder});
 
-  final Widget child;
+  /// بياخد معامل تكبير نسبة لعرض 1080، فالكارت يطلع مظبوط على أي مقاس.
+  final Widget Function(BuildContext context, double scale) builder;
 
   @override
   Widget build(BuildContext context) {
@@ -143,8 +183,15 @@ class _CardShell extends StatelessWidget {
           colors: [Color(0xFF2A1416), AppColors.background],
         ),
       ),
-      padding: const EdgeInsets.all(56),
-      child: child,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final scale = constraints.maxWidth / 1080;
+          return Padding(
+            padding: EdgeInsets.all(56 * scale),
+            child: builder(context, scale),
+          );
+        },
+      ),
     );
   }
 }
@@ -160,41 +207,48 @@ class _MatchCard extends StatelessWidget {
     final winner = match.winner ?? TeamSide.a;
 
     return _CardShell(
-      child: Column(
+      builder: (context, scale) => Column(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Text(
+          Text(
             'جلاد الجلادين',
             style: TextStyle(
               fontFamily: AppFonts.display,
-              fontSize: 54,
+              fontSize: 54 * scale,
               color: AppColors.accent,
             ),
           ),
-          JalladFigure(
-            teamName: match.nameOf(winner),
-            whipSwing: 1,
-            size: 420,
+          Flexible(
+            child: JalladFigure(
+              teamName: match.nameOf(winner),
+              whipSwing: 1,
+              size: 420 * scale,
+            ),
           ),
           Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                '${match.nameOf(winner)}  ${match.totalOf(winner)}'
-                '   —   '
-                '${match.totalOf(winner.other)}  ${match.nameOf(winner.other)}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontFamily: AppFonts.display,
-                  fontSize: 46,
-                  color: AppColors.ivory,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '${match.nameOf(winner)}  ${match.totalOf(winner)}'
+                  '   —   '
+                  '${match.totalOf(winner.other)}  ${match.nameOf(winner.other)}',
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: AppFonts.display,
+                    fontSize: 46 * scale,
+                    color: AppColors.ivory,
+                  ),
                 ),
               ),
-              const SizedBox(height: 22),
+              SizedBox(height: 22 * scale),
               Text(
                 taunt,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 32,
+                style: TextStyle(
+                  fontSize: 32 * scale,
                   color: AppColors.ivoryDim,
                   height: 1.5,
                 ),
@@ -215,73 +269,91 @@ class _ReportCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _CardShell(
-      child: Column(
+      builder: (context, scale) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'تقرير الأسبوع',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: AppFonts.display,
-              fontSize: 56,
+              fontSize: 56 * scale,
               color: AppColors.accent,
             ),
           ),
           Text(
             formatWeekRange(report),
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 26, color: AppColors.ivoryDim),
+            style: TextStyle(fontSize: 26 * scale, color: AppColors.ivoryDim),
           ),
-          const SizedBox(height: 40),
-          for (var i = 0; i < report.standings.length && i < 8; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 18),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 64,
-                    child: Text(
-                      '${i + 1}',
-                      style: const TextStyle(
-                        fontFamily: AppFonts.display,
-                        fontSize: 38,
-                        color: AppColors.accent,
-                      ),
+          SizedBox(height: 40 * scale),
+          // بنعرض أول 8 فرق بس، والباقي بيتسكّب عشان الكارت ما يطولش.
+          Flexible(
+            child: ListView(
+              physics: const NeverScrollableScrollPhysics(),
+              shrinkWrap: true,
+              children: [
+                for (var i = 0; i < report.standings.length && i < 8; i++)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: 18 * scale),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 64 * scale,
+                          child: Text(
+                            '${i + 1}',
+                            style: TextStyle(
+                              fontFamily: AppFonts.display,
+                              fontSize: 38 * scale,
+                              color: AppColors.accent,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            report.standings[i].name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 34 * scale,
+                              color: AppColors.ivory,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '${report.standings[i].wins} فوز',
+                          style: TextStyle(
+                            fontSize: 30 * scale,
+                            color: AppColors.ivoryDim,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  Expanded(
-                    child: Text(
-                      report.standings[i].name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 34, color: AppColors.ivory),
-                    ),
-                  ),
-                  Text(
-                    '${report.standings[i].wins} فوز',
-                    style: const TextStyle(fontSize: 30, color: AppColors.ivoryDim),
-                  ),
-                ],
-              ),
+              ],
             ),
-          const Spacer(),
+          ),
           if (report.champion != null)
             Text(
               'جلاد الأسبوع: ${report.champion!.name}',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
                 fontFamily: AppFonts.display,
-                fontSize: 40,
+                fontSize: 40 * scale,
                 color: AppColors.accent,
               ),
             ),
           if (report.punchingBag != null)
             Padding(
-              padding: const EdgeInsets.only(top: 10),
+              padding: EdgeInsets.only(top: 10 * scale),
               child: Text(
                 'زبون الكرباج: ${report.punchingBag!.name}',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 32, color: AppColors.danger),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 32 * scale, color: AppColors.danger),
               ),
             ),
         ],
