@@ -1,0 +1,132 @@
+# بناء «جلاد الجلادين» على Codemagic.
+# أندرويد بيطلع من غير أي إعداد زيادة. iOS محتاج شهادات Apple،
+# وفيه workflow منفصل بيطلع نسخة بدون توقيع للتجربة لحد ما الحساب يجهز.
+
+definitions:
+  flutter_version: &flutter_version 3.50.3
+
+  scripts:
+    - &pub_get
+      name: جلب الحزم
+      script: flutter pub get
+    - &codegen
+      name: توليد كود قاعدة البيانات (drift)
+      script: dart run build_runner build --delete-conflicting-outputs
+    - &analyze
+      name: تحليل الكود
+      script: flutter analyze
+    - &test
+      name: تشغيل الاختبارات
+      script: flutter test --reporter=expanded
+
+workflows:
+  android:
+    name: أندرويد — Release APK و AAB
+    max_build_duration: 60
+    instance_type: linux_x2
+    environment:
+      flutter: *flutter_version
+      java: 17
+      groups:
+        # فعّل المجموعة دي في Codemagic لما يبقى عندك keystore للنشر.
+        # - android_signing
+      vars:
+        PACKAGE_NAME: com.elgalad.el_galad
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+        - $HOME/.gradle/caches
+    scripts:
+      - *pub_get
+      - *codegen
+      - *analyze
+      - *test
+      - name: إعداد التوقيع لو الـkeystore متظبّط
+        script: |
+          if [ -n "$CM_KEYSTORE" ]; then
+            echo "$CM_KEYSTORE" | base64 --decode > "$CM_BUILD_DIR/android/keystore.jks"
+            cat >> "$CM_BUILD_DIR/android/key.properties" <<EOF
+          storePassword=$CM_KEYSTORE_PASSWORD
+          keyPassword=$CM_KEY_PASSWORD
+          keyAlias=$CM_KEY_ALIAS
+          storeFile=$CM_BUILD_DIR/android/keystore.jks
+          EOF
+          else
+            echo "مفيش keystore — هيتبني بتوقيع debug للتجربة بس."
+          fi
+      - name: بناء AAB و APK
+        script: |
+          flutter build appbundle --release
+          flutter build apk --release
+    artifacts:
+      - build/**/outputs/**/*.aab
+      - build/**/outputs/**/*.apk
+      - build/**/outputs/**/mapping.txt
+      - flutter_drive.log
+    publishing:
+      email:
+        recipients:
+          - saeedtigoo2000@gmail.com
+        notify:
+          success: true
+          failure: true
+
+  ios:
+    name: iOS — IPA موقّعة
+    max_build_duration: 90
+    instance_type: mac_mini_m2
+    environment:
+      flutter: *flutter_version
+      xcode: latest
+      cocoapods: default
+      groups:
+        # محتاجة App Store Connect API key متظبّطة في Codemagic.
+        # - appstore_credentials
+      vars:
+        BUNDLE_ID: com.elgalad.elGalad
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+        - $HOME/Library/Caches/CocoaPods
+    scripts:
+      - *pub_get
+      - *codegen
+      - *analyze
+      - *test
+      - name: جلب ملفات التوقيع
+        script: |
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE --create
+          keychain initialize
+          keychain add-certificates
+          xcode-project use-profiles
+      - name: بناء IPA
+        script: |
+          flutter build ipa --release \
+            --build-number=$(($(app-store-connect get-latest-app-store-build-number "$APP_STORE_APP_ID") + 1)) \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      email:
+        recipients:
+          - saeedtigoo2000@gmail.com
+
+  ios-unsigned:
+    name: iOS — نسخة بدون توقيع (للتجربة قبل حساب Apple)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      flutter: *flutter_version
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - *pub_get
+      - *codegen
+      - *analyze
+      - *test
+      - name: بناء بدون توقيع
+        script: flutter build ios --release --no-codesign
+    artifacts:
+      - build/ios/iphoneos/*.app

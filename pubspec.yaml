@@ -17,8 +17,7 @@ dependencies:
 
   # Storage (encrypted on device)
   drift: ^2.28.0
-  sqlite3_flutter_libs: ^0.5.26
-  sqlcipher_flutter_libs: ^0.6.4
+  sqlite3: ^3.9.3
   path_provider: ^2.1.5
   path: ^1.9.1
   flutter_secure_storage: ^9.2.4
@@ -34,6 +33,7 @@ dependencies:
 
   # Crypto for the PIN hash
   crypto: ^3.0.6
+  meta: ^1.16.0
 
 dev_dependencies:
   flutter_test:
@@ -41,6 +41,12 @@ dev_dependencies:
   flutter_lints: ^5.0.0
   drift_dev: ^2.28.0
   build_runner: ^2.4.14
+
+# قاعدة البيانات بتستخدم SQLCipher بدل SQLite العادي، فالملف على الجهاز مشفّر.
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlcipher
 
 flutter:
   uses-material-design: true
