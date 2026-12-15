@@ -29,9 +29,9 @@ workflows:
     environment:
       flutter: *flutter_version
       java: 21  # نفس النسخة اللي البناء اتجرب عليها
-      groups:
-        # فعّل المجموعة دي في Codemagic لما يبقى عندك keystore للنشر.
-        # - android_signing
+      # لما يبقى عندك keystore للنشر، شيل التعليق عن السطرين دول:
+      # groups:
+      #   - android_signing
       vars:
         PACKAGE_NAME: com.elgalad.el_galad
     cache:
@@ -88,9 +88,10 @@ workflows:
       flutter: *flutter_version
       xcode: latest
       cocoapods: default
-      groups:
-        # محتاجة App Store Connect API key متظبّطة في Codemagic.
-        # - appstore_credentials
+      # محتاجة App Store Connect API key متظبّطة في Codemagic،
+      # وبعدين شيل التعليق عن السطرين دول:
+      # groups:
+      #   - appstore_credentials
       vars:
         BUNDLE_ID: com.elgalad.elGalad
     cache:
