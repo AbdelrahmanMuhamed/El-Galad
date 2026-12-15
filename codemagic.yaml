@@ -146,5 +146,18 @@ workflows:
       - *test
       - name: بناء بدون توقيع
         script: flutter build ios --release --no-codesign
+      - name: تغليف IPA
+        # الـ.app لوحده مش بيتسطّب. الـIPA مجرد zip جواه Payload/<App>.app،
+        # وده اللي أدوات زي Sideloadly و AltStore بتاخده وتوقّعه بحسابك.
+        script: |
+          set -e
+          APP=$(ls -d build/ios/iphoneos/*.app | head -1)
+          rm -rf build/ios/ipa-unsigned
+          mkdir -p build/ios/ipa-unsigned/Payload
+          cp -R "$APP" build/ios/ipa-unsigned/Payload/
+          cd build/ios/ipa-unsigned
+          zip -qry el-galad-unsigned.ipa Payload
+          ls -lh el-galad-unsigned.ipa
     artifacts:
+      - build/ios/ipa-unsigned/*.ipa
       - build/ios/iphoneos/*.app
