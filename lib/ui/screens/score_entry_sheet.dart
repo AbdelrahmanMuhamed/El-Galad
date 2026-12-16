@@ -136,7 +136,8 @@ class _ScoreEntrySheetState extends State<_ScoreEntrySheet> {
                   ),
                 ),
                 child: Text(
-                  _digits.isEmpty ? '٠' : _digits,
+                  _digits.isEmpty ? '0' : _digits,
+                  textDirection: TextDirection.ltr,
                   style: TextStyle(
                     fontFamily: AppFonts.display,
                     fontSize: 54,
@@ -238,7 +239,10 @@ class _Numpad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    // الأرقام تُرسم دائماً من الشمال لليمين، مهما كان اتجاه الواجهة.
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Column(
       children: [
         for (final row in const [
           ['1', '2', '3'],
@@ -278,6 +282,7 @@ class _Numpad extends StatelessWidget {
           ],
         ),
       ],
+      ),
     );
   }
 }
